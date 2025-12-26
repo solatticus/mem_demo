@@ -1,0 +1,1304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stack & Heap Visualizer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            overflow: hidden;
+            background: #0a0a0f;
+            font-family: 'Consolas', 'Monaco', monospace;
+        }
+
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+        }
+
+        /* Code Panel */
+        #code-panel {
+            position: fixed;
+            bottom: 70px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(10, 10, 20, 0.9);
+            border: 1px solid rgba(0, 255, 255, 0.3);
+            border-radius: 8px;
+            padding: 16px;
+            color: #e0e0e0;
+            font-size: 14px;
+            line-height: 1.6;
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.2);
+            max-width: 400px;
+        }
+
+        #code-panel .code-line {
+            padding: 2px 8px;
+            border-radius: 3px;
+            transition: all 0.3s ease;
+        }
+
+        #code-panel .code-line.active {
+            background: rgba(255, 0, 255, 0.3);
+            box-shadow: 0 0 10px rgba(255, 0, 255, 0.5);
+        }
+
+        #code-panel .keyword { color: #ff79c6; }
+        #code-panel .type { color: #8be9fd; }
+        #code-panel .function { color: #50fa7b; }
+        #code-panel .number { color: #bd93f9; }
+        #code-panel .comment { color: #6272a4; }
+
+        /* Controls Panel */
+        #controls-panel {
+            position: fixed;
+            bottom: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(10, 10, 20, 0.9);
+            border: 1px solid rgba(0, 255, 255, 0.3);
+            border-radius: 8px;
+            padding: 12px 16px;
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 16px;
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.2);
+        }
+
+        #controls-panel .button-row {
+            display: flex;
+            gap: 8px;
+        }
+
+        #controls-panel button {
+            background: rgba(0, 255, 255, 0.1);
+            border: 1px solid rgba(0, 255, 255, 0.5);
+            color: #00ffff;
+            padding: 10px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 16px;
+            transition: all 0.2s ease;
+        }
+
+        #controls-panel button:hover {
+            background: rgba(0, 255, 255, 0.2);
+            box-shadow: 0 0 10px rgba(0, 255, 255, 0.4);
+        }
+
+        #controls-panel button:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        #controls-panel .speed-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: #00ffff;
+            font-size: 12px;
+        }
+
+        #controls-panel input[type="range"] {
+            width: 100px;
+            accent-color: #00ffff;
+        }
+
+        /* Step description */
+        #step-info {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(10, 10, 20, 0.9);
+            border: 1px solid rgba(255, 0, 255, 0.3);
+            border-radius: 8px;
+            padding: 12px 24px;
+            color: #ff00ff;
+            font-size: 16px;
+            box-shadow: 0 0 20px rgba(255, 0, 255, 0.2);
+        }
+
+        /* Labels */
+        .label-3d {
+            color: white;
+            font-size: 14px;
+            text-shadow: 0 0 4px rgba(0,0,0,0.8);
+            pointer-events: none;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 4px 8px;
+            border-radius: 4px;
+        }
+
+        /* What's Going On Panel */
+        #explanation-panel {
+            position: fixed;
+            top: 80px;
+            right: 20px;
+            width: 320px;
+            background: rgba(10, 10, 20, 0.95);
+            border: 1px solid rgba(255, 200, 100, 0.4);
+            border-radius: 8px;
+            padding: 16px;
+            color: #f0f0f0;
+            font-size: 13px;
+            line-height: 1.5;
+            box-shadow: 0 0 15px rgba(255, 200, 100, 0.15);
+            max-height: calc(100vh - 200px);
+            overflow-y: auto;
+        }
+
+        #explanation-panel h3 {
+            color: #ffcc66;
+            margin: 0 0 12px 0;
+            font-size: 15px;
+            border-bottom: 1px solid rgba(255, 200, 100, 0.3);
+            padding-bottom: 8px;
+        }
+
+        #explanation-panel .section {
+            margin-bottom: 14px;
+        }
+
+        #explanation-panel .section-title {
+            color: #88ccff;
+            font-weight: bold;
+            font-size: 12px;
+            text-transform: uppercase;
+            margin-bottom: 4px;
+        }
+
+        #explanation-panel .memory-info {
+            background: rgba(0, 255, 255, 0.1);
+            border-left: 3px solid #00ffff;
+            padding: 8px 10px;
+            margin: 8px 0;
+            font-size: 12px;
+        }
+
+        #explanation-panel .heap-info {
+            background: rgba(0, 255, 136, 0.1);
+            border-left: 3px solid #00ff88;
+            padding: 8px 10px;
+            margin: 8px 0;
+            font-size: 12px;
+        }
+
+        #explanation-panel .key-concept {
+            background: rgba(255, 0, 255, 0.1);
+            border-left: 3px solid #ff00ff;
+            padding: 8px 10px;
+            margin: 8px 0;
+            font-size: 12px;
+        }
+
+        /* Memory Info Panels (left side) */
+        #memory-info-panels {
+            position: fixed;
+            top: 80px;
+            left: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            pointer-events: none;
+        }
+
+        .memory-panel {
+            width: 260px;
+            background: rgba(10, 10, 20, 0.92);
+            border-radius: 8px;
+            padding: 10px 12px;
+            font-size: 11px;
+            line-height: 1.35;
+            pointer-events: auto;
+        }
+
+        .memory-panel h4 {
+            margin: 0 0 8px 0;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .memory-panel.stack-panel {
+            border: 1px solid rgba(0, 255, 255, 0.4);
+            color: #b0e0e0;
+        }
+        .memory-panel.stack-panel h4 { color: #00ffff; }
+
+        .memory-panel.heap-panel {
+            border: 1px solid rgba(0, 255, 136, 0.4);
+            color: #b0e0c0;
+        }
+        .memory-panel.heap-panel h4 { color: #00ff88; }
+
+        .memory-panel .stat-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 3px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .memory-panel .stat-label { color: #888; }
+        .memory-panel .stat-value { font-weight: bold; }
+
+        .memory-panel .size-bar {
+            height: 8px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 4px;
+            margin: 8px 0;
+            overflow: hidden;
+        }
+
+        .memory-panel.stack-panel .size-fill {
+            height: 100%;
+            width: 0.025%;  /* 8MB / 32GB ≈ 0.025% */
+            background: linear-gradient(90deg, #00ffff, #0088ff);
+            border-radius: 4px;
+            min-width: 3px;
+        }
+
+        .memory-panel.heap-panel .size-fill {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, #00ff88, #00aa55);
+            border-radius: 4px;
+        }
+
+        .memory-panel .bullet-list {
+            margin: 6px 0 0 0;
+            padding-left: 14px;
+        }
+
+        .memory-panel .bullet-list li {
+            margin: 2px 0;
+        }
+
+        .memory-panel .warning {
+            color: #ff6666;
+            font-weight: bold;
+        }
+
+        .memory-panel .good {
+            color: #66ff66;
+        }
+    </style>
+</head>
+<body>
+    <div id="canvas-container"></div>
+
+    <!-- Step Info -->
+    <div id="step-info">Step 0: Program Start</div>
+
+    <!-- Code Panel -->
+    <div id="code-panel">
+        <div class="code-line" data-line="1"><span class="type">int</span> <span class="function">factorial</span>(<span class="type">int</span> n) {</div>
+        <div class="code-line" data-line="2">    <span class="keyword">if</span> (n &lt;= <span class="number">1</span>) <span class="keyword">return</span> <span class="number">1</span>;</div>
+        <div class="code-line" data-line="3">    <span class="keyword">return</span> n * <span class="function">factorial</span>(n - <span class="number">1</span>);</div>
+        <div class="code-line" data-line="4">}</div>
+        <div class="code-line" data-line="5"></div>
+        <div class="code-line" data-line="6"><span class="type">int</span> <span class="function">main</span>() {</div>
+        <div class="code-line" data-line="7">    <span class="type">int</span> x = <span class="number">3</span>;</div>
+        <div class="code-line" data-line="8">    <span class="type">int</span>* result = <span class="function">malloc</span>(<span class="keyword">sizeof</span>(<span class="type">int</span>));</div>
+        <div class="code-line" data-line="9">    *result = <span class="function">factorial</span>(x);</div>
+        <div class="code-line" data-line="10">    <span class="keyword">return</span> *result;</div>
+        <div class="code-line" data-line="11">}</div>
+    </div>
+
+    <!-- Explanation Panel -->
+    <div id="explanation-panel">
+        <h3>What's Going On?</h3>
+        <div id="explanation-content">
+            <div class="section">
+                <div class="section-title">Current Action</div>
+                <div id="exp-action">Waiting to start...</div>
+            </div>
+            <div class="section">
+                <div class="section-title">Stack Status</div>
+                <div id="exp-stack" class="memory-info">Empty - no functions called yet</div>
+            </div>
+            <div class="section">
+                <div class="section-title">Heap Status</div>
+                <div id="exp-heap" class="heap-info">Empty - no dynamic allocations</div>
+            </div>
+            <div class="section">
+                <div class="section-title">Key Concept</div>
+                <div id="exp-concept" class="key-concept">The stack grows when functions are called and shrinks when they return. The heap stores dynamically allocated memory.</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Memory Info Panels -->
+    <div id="memory-info-panels">
+        <div class="memory-panel stack-panel">
+            <h4>&#x1F4DA; STACK - Quick Facts</h4>
+            <div class="stat-row">
+                <span class="stat-label">Typical Size:</span>
+                <span class="stat-value">1-8 MB per thread</span>
+            </div>
+            <div class="stat-row">
+                <span class="stat-label">Allocation:</span>
+                <span class="stat-value good">Automatic (LIFO)</span>
+            </div>
+            <div class="stat-row">
+                <span class="stat-label">Speed:</span>
+                <span class="stat-value good">Extremely fast</span>
+            </div>
+            <div class="stat-row">
+                <span class="stat-label">Thread Safety:</span>
+                <span class="stat-value">Each thread has its own</span>
+            </div>
+            <div class="size-bar"><div class="size-fill"></div></div>
+            <div style="text-align:center;font-size:10px;color:#666;">↑ Stack vs Heap size (to scale!)</div>
+            <ul class="bullet-list">
+                <li>Function parameters & local variables</li>
+                <li>Return addresses for function calls</li>
+                <li><span class="warning">Stack overflow</span> if too deep (recursion!)</li>
+                <li>Memory freed automatically on return</li>
+            </ul>
+        </div>
+
+        <div class="memory-panel heap-panel">
+            <h4>&#x2601; HEAP - Quick Facts</h4>
+            <div class="stat-row">
+                <span class="stat-label">Typical Size:</span>
+                <span class="stat-value">~32 GB (your RAM!)</span>
+            </div>
+            <div class="stat-row">
+                <span class="stat-label">Allocation:</span>
+                <span class="stat-value warning">Manual (malloc/free)</span>
+            </div>
+            <div class="stat-row">
+                <span class="stat-label">Speed:</span>
+                <span class="stat-value">Slower (fragmentation)</span>
+            </div>
+            <div class="stat-row">
+                <span class="stat-label">Thread Safety:</span>
+                <span class="stat-value warning">Shared - needs sync!</span>
+            </div>
+            <div class="size-bar"><div class="size-fill"></div></div>
+            <div style="text-align:center;font-size:10px;color:#666;">↑ 4000x larger than stack!</div>
+            <ul class="bullet-list">
+                <li>Dynamic arrays, objects, data structures</li>
+                <li>Data that outlives function calls</li>
+                <li><span class="warning">Memory leaks</span> if you forget free()</li>
+                <li><span class="warning">Dangling pointers</span> if freed too early</li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- Controls Panel -->
+    <div id="controls-panel">
+        <div class="button-row">
+            <button id="btn-reset" title="Reset (R)">&#x23EE; Reset</button>
+            <button id="btn-back" title="Step Back (Left Arrow)">&#x25C0; Back</button>
+            <button id="btn-step" title="Step Forward (Right Arrow)">Step &#x25B6;</button>
+            <button id="btn-play" title="Play/Pause (Space)">&#x23F5; Play</button>
+        </div>
+        <div class="speed-control">
+            <span>Speed:</span>
+            <input type="range" id="speed-slider" min="0.5" max="3" step="0.5" value="1">
+            <span id="speed-value">1x</span>
+        </div>
+    </div>
+
+    <!-- Three.js and dependencies -->
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+        // ============================================
+        // SCENE SETUP
+        // ============================================
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0a0a0f);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 6, 18);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+        // CSS2D Renderer for labels
+        const labelRenderer = new CSS2DRenderer();
+        labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        labelRenderer.domElement.style.position = 'absolute';
+        labelRenderer.domElement.style.top = '0px';
+        labelRenderer.domElement.style.pointerEvents = 'none';
+        document.getElementById('canvas-container').appendChild(labelRenderer.domElement);
+
+        // Orbit Controls
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.target.set(0, 4, 0);
+
+        // Lighting
+        const ambientLight = new THREE.AmbientLight(0x404040, 0.5);
+        scene.add(ambientLight);
+
+        const pointLight1 = new THREE.PointLight(0x00ffff, 1, 50);
+        pointLight1.position.set(-5, 10, 5);
+        scene.add(pointLight1);
+
+        const pointLight2 = new THREE.PointLight(0xff00ff, 1, 50);
+        pointLight2.position.set(5, 10, -5);
+        scene.add(pointLight2);
+
+        // Post-processing (Bloom)
+        const composer = new EffectComposer(renderer);
+        const renderPass = new RenderPass(scene, camera);
+        composer.addPass(renderPass);
+
+        const bloomPass = new UnrealBloomPass(
+            new THREE.Vector2(window.innerWidth, window.innerHeight),
+            0.5,   // strength (reduced for readability)
+            0.3,   // radius
+            0.7    // threshold (higher = less bloom)
+        );
+        composer.addPass(bloomPass);
+
+        // ============================================
+        // STACK VISUALIZATION
+        // ============================================
+        const STACK_X = -5;
+        const HEAP_X = 5;
+        const STACK_BASE_Y = 0;
+        const DISK_HEIGHT = 0.6;
+        const DISK_SPACING = 1.2;  // More space between frames for label readability
+
+        // Stack container (wireframe cylinder)
+        const stackContainerGeom = new THREE.CylinderGeometry(2.2, 2.2, 10, 32, 1, true);
+        const stackContainerMat = new THREE.MeshBasicMaterial({
+            color: 0x00ffff,
+            wireframe: true,
+            transparent: true,
+            opacity: 0.3
+        });
+        const stackContainer = new THREE.Mesh(stackContainerGeom, stackContainerMat);
+        stackContainer.position.set(STACK_X, 5, 0);
+        scene.add(stackContainer);
+
+        // Stack label
+        const stackLabelDiv = document.createElement('div');
+        stackLabelDiv.className = 'label-3d';
+        stackLabelDiv.textContent = 'STACK';
+        stackLabelDiv.style.color = '#00ffff';
+        stackLabelDiv.style.fontSize = '18px';
+        stackLabelDiv.style.fontWeight = 'bold';
+        const stackLabel = new CSS2DObject(stackLabelDiv);
+        stackLabel.position.set(STACK_X, 10.5, 0);
+        scene.add(stackLabel);
+
+        // Heap label
+        const heapLabelDiv = document.createElement('div');
+        heapLabelDiv.className = 'label-3d';
+        heapLabelDiv.textContent = 'HEAP';
+        heapLabelDiv.style.color = '#00ff88';
+        heapLabelDiv.style.fontSize = '18px';
+        heapLabelDiv.style.fontWeight = 'bold';
+        const heapLabel = new CSS2DObject(heapLabelDiv);
+        heapLabel.position.set(HEAP_X, 10.5, 0);
+        scene.add(heapLabel);
+
+        // Heap boundary (subtle sphere wireframe)
+        const heapBoundaryGeom = new THREE.SphereGeometry(3, 16, 12);
+        const heapBoundaryMat = new THREE.MeshBasicMaterial({
+            color: 0x00ff88,
+            wireframe: true,
+            transparent: true,
+            opacity: 0.1
+        });
+        const heapBoundary = new THREE.Mesh(heapBoundaryGeom, heapBoundaryMat);
+        heapBoundary.position.set(HEAP_X, 4, 0);
+        scene.add(heapBoundary);
+
+        // ============================================
+        // DATA STRUCTURES
+        // ============================================
+        let stackFrames = [];      // Array of { mesh, label, data }
+        let heapObjects = [];      // Array of { mesh, label, data }
+        let pointerLines = [];     // Array of THREE.Line
+
+        // Colors
+        const COLORS = {
+            main: 0x00ffff,
+            factorial: 0xff00ff,
+            heap: 0x00ff88,
+            pointer: 0xff8800
+        };
+
+        // ============================================
+        // FACTORY FUNCTIONS
+        // ============================================
+        function createStackFrame(name, vars, color) {
+            const geom = new THREE.CylinderGeometry(1.8, 1.8, DISK_HEIGHT, 32);
+            const mat = new THREE.MeshStandardMaterial({
+                color: color,
+                emissive: color,
+                emissiveIntensity: 0.15,
+                transparent: true,
+                opacity: 0.85
+            });
+            const mesh = new THREE.Mesh(geom, mat);
+
+            // Create label
+            const labelDiv = document.createElement('div');
+            labelDiv.className = 'label-3d';
+            labelDiv.innerHTML = `<strong>${name}</strong><br>${formatVars(vars)}`;
+            labelDiv.style.color = '#ffffff';
+            labelDiv.style.textAlign = 'center';
+            const label = new CSS2DObject(labelDiv);
+            label.position.set(0, 0, 0);
+            mesh.add(label);
+
+            return { mesh, label, data: { name, vars } };
+        }
+
+        function formatVars(vars) {
+            return Object.entries(vars)
+                .map(([k, v]) => `${k}: ${v}`)
+                .join(', ');
+        }
+
+        function createHeapObject(id, value) {
+            const geom = new THREE.SphereGeometry(0.6, 16, 12);
+            const mat = new THREE.MeshStandardMaterial({
+                color: COLORS.heap,
+                emissive: COLORS.heap,
+                emissiveIntensity: 0.2,
+                transparent: true,
+                opacity: 0.85
+            });
+            const mesh = new THREE.Mesh(geom, mat);
+
+            // Label
+            const labelDiv = document.createElement('div');
+            labelDiv.className = 'label-3d';
+            labelDiv.innerHTML = `<strong>[${id}]</strong><br>${value}`;
+            labelDiv.style.color = '#00ff88';
+            labelDiv.style.textAlign = 'center';
+            const label = new CSS2DObject(labelDiv);
+            label.position.set(0, 1, 0);
+            mesh.add(label);
+
+            return { mesh, label, data: { id, value } };
+        }
+
+        // flowDirection: 'toHeap' (writing), 'toStack' (reading), or 'idle' (just pointing)
+        function createPointerLine(fromPos, toPos, flowDirection = 'idle') {
+            const group = new THREE.Group();
+
+            // Calculate direction and length
+            const direction = new THREE.Vector3().subVectors(toPos, fromPos);
+            const length = direction.length();
+            direction.normalize();
+
+            // Create multiple small spheres along the line for animated flow
+            const numParticles = 5;
+            const particles = [];
+
+            for (let i = 0; i < numParticles; i++) {
+                const sphereGeom = new THREE.SphereGeometry(0.08, 8, 6);
+                const sphereMat = new THREE.MeshStandardMaterial({
+                    color: COLORS.pointer,
+                    emissive: COLORS.pointer,
+                    emissiveIntensity: 0.5,
+                    transparent: true,
+                    opacity: 0.9
+                });
+                const sphere = new THREE.Mesh(sphereGeom, sphereMat);
+                sphere.userData.offset = i / numParticles; // Stagger the particles
+                particles.push(sphere);
+                group.add(sphere);
+            }
+
+            // Static line underneath
+            const points = [fromPos, toPos];
+            const lineGeometry = new THREE.BufferGeometry().setFromPoints(points);
+            const lineMaterial = new THREE.LineBasicMaterial({
+                color: COLORS.pointer,
+                transparent: true,
+                opacity: 0.3
+            });
+            const line = new THREE.Line(lineGeometry, lineMaterial);
+            group.add(line);
+
+            // Arrow head
+            const arrowSize = 0.2;
+            const arrowGeometry = new THREE.ConeGeometry(arrowSize, arrowSize * 2.5, 8);
+            const arrowMaterial = new THREE.MeshStandardMaterial({
+                color: COLORS.pointer,
+                emissive: COLORS.pointer,
+                emissiveIntensity: 0.4
+            });
+            const arrow = new THREE.Mesh(arrowGeometry, arrowMaterial);
+
+            // Position and rotate arrow based on flow direction
+            if (flowDirection === 'toStack') {
+                // Arrow points toward stack (reading from heap)
+                arrow.position.copy(fromPos);
+                const reverseDir = direction.clone().negate();
+                const up = new THREE.Vector3(0, 1, 0);
+                const quaternion = new THREE.Quaternion();
+                quaternion.setFromUnitVectors(up, reverseDir);
+                arrow.setRotationFromQuaternion(quaternion);
+                arrow.position.add(direction.clone().multiplyScalar(arrowSize));
+            } else {
+                // Arrow points toward heap (writing to heap or just pointing)
+                arrow.position.copy(toPos);
+                const up = new THREE.Vector3(0, 1, 0);
+                const quaternion = new THREE.Quaternion();
+                quaternion.setFromUnitVectors(up, direction);
+                arrow.setRotationFromQuaternion(quaternion);
+                arrow.position.sub(direction.clone().multiplyScalar(arrowSize));
+            }
+            group.add(arrow);
+
+            // Store animation data
+            group.userData.particles = particles;
+            group.userData.fromPos = fromPos.clone();
+            group.userData.toPos = toPos.clone();
+            group.userData.flowDirection = flowDirection;
+
+            return group;
+        }
+
+        // ============================================
+        // ANIMATION HELPERS
+        // ============================================
+        function animatePush(frame, targetY, duration = 500) {
+            return new Promise(resolve => {
+                frame.mesh.position.set(STACK_X, 12, 0);
+                frame.mesh.scale.set(0.1, 0.1, 0.1);
+                scene.add(frame.mesh);
+
+                const startY = 12;
+                const startTime = performance.now();
+
+                function animate() {
+                    const elapsed = performance.now() - startTime;
+                    const t = Math.min(elapsed / duration, 1);
+                    const easeT = 1 - Math.pow(1 - t, 3); // ease out cubic
+
+                    frame.mesh.position.y = startY + (targetY - startY) * easeT;
+                    frame.mesh.scale.setScalar(0.1 + 0.9 * easeT);
+
+                    if (t < 1) {
+                        requestAnimationFrame(animate);
+                    } else {
+                        resolve();
+                    }
+                }
+                animate();
+            });
+        }
+
+        function animatePop(frame, duration = 400) {
+            return new Promise(resolve => {
+                const startY = frame.mesh.position.y;
+                const startTime = performance.now();
+
+                function animate() {
+                    const elapsed = performance.now() - startTime;
+                    const t = Math.min(elapsed / duration, 1);
+                    const easeT = t * t; // ease in
+
+                    frame.mesh.position.y = startY + 4 * easeT;
+                    frame.mesh.material.opacity = 0.9 * (1 - t);
+                    frame.mesh.scale.setScalar(1 - 0.5 * easeT);
+
+                    if (t < 1) {
+                        requestAnimationFrame(animate);
+                    } else {
+                        scene.remove(frame.mesh);
+                        resolve();
+                    }
+                }
+                animate();
+            });
+        }
+
+        function animateHeapSpawn(heapObj, targetPos, duration = 500) {
+            return new Promise(resolve => {
+                heapObj.mesh.position.copy(targetPos);
+                heapObj.mesh.scale.set(0.01, 0.01, 0.01);
+                scene.add(heapObj.mesh);
+
+                const startTime = performance.now();
+
+                function animate() {
+                    const elapsed = performance.now() - startTime;
+                    const t = Math.min(elapsed / duration, 1);
+                    const easeT = 1 - Math.pow(1 - t, 3);
+
+                    heapObj.mesh.scale.setScalar(easeT);
+
+                    if (t < 1) {
+                        requestAnimationFrame(animate);
+                    } else {
+                        resolve();
+                    }
+                }
+                animate();
+            });
+        }
+
+        function addPointerLine(stackFrame, heapObj, flowDirection = 'idle') {
+            const fromPos = stackFrame.mesh.position.clone();
+            fromPos.x += 1.8;
+            const toPos = heapObj.mesh.position.clone();
+            toPos.x -= 0.6;
+
+            const line = createPointerLine(fromPos, toPos, flowDirection);
+            scene.add(line);
+            pointerLines.push(line);
+            return line;
+        }
+
+        function clearAllVisuals() {
+            // Properly dispose of stack frames
+            stackFrames.forEach(f => {
+                scene.remove(f.mesh);
+                f.mesh.geometry.dispose();
+                f.mesh.material.dispose();
+                // Remove CSS2D label from mesh
+                f.mesh.children.forEach(child => {
+                    if (child.element) {
+                        child.element.remove();
+                    }
+                });
+            });
+
+            // Properly dispose of heap objects
+            heapObjects.forEach(h => {
+                scene.remove(h.mesh);
+                h.mesh.geometry.dispose();
+                h.mesh.material.dispose();
+                h.mesh.children.forEach(child => {
+                    if (child.element) {
+                        child.element.remove();
+                    }
+                });
+            });
+
+            // Dispose of pointer lines (now groups with line + arrow)
+            pointerLines.forEach(group => {
+                scene.remove(group);
+                group.traverse(child => {
+                    if (child.geometry) child.geometry.dispose();
+                    if (child.material) child.material.dispose();
+                });
+            });
+
+            stackFrames = [];
+            heapObjects = [];
+            pointerLines = [];
+        }
+
+        // ============================================
+        // STATE MACHINE
+        // ============================================
+        // States represent: "We are ABOUT TO execute this line"
+        // The visualization shows state BEFORE the highlighted line runs
+        // When you step, the line executes and we move to the next state
+        const states = [
+            {
+                line: 6,  // Highlight: int main() {
+                description: "About to enter main()",
+                stack: [],
+                heap: [],
+                pointers: [],
+                explain: {
+                    action: "The program is about to begin. The CPU will call main() and create its stack frame.",
+                    stack: "The stack is empty. No functions have been called yet.",
+                    heap: "The heap is empty. No dynamic memory allocated.",
+                    concept: "Every program starts with an empty stack. When main() is called, the first stack frame will be PUSHED."
+                }
+            },
+            {
+                line: 7,  // Highlight: int x = 3;
+                description: "About to declare x = 3",
+                stack: [{ name: "main()", vars: {}, color: COLORS.main }],
+                heap: [],
+                pointers: [],
+                explain: {
+                    action: "main() was called! Its stack frame now exists. About to allocate 'x' and set it to 3.",
+                    stack: "<strong>1 frame:</strong> main()<br>Frame exists but 'x' not yet allocated. Space will be reserved for local variables.",
+                    heap: "Still empty. We haven't called malloc() yet.",
+                    concept: "Local variables are allocated on the stack frame when their declaration executes."
+                }
+            },
+            {
+                line: 8,  // Highlight: int* result = malloc(sizeof(int));
+                description: "About to call malloc()",
+                stack: [{ name: "main()", vars: { x: 3 }, color: COLORS.main }],
+                heap: [],
+                pointers: [],
+                explain: {
+                    action: "x = 3 executed! Now about to call malloc() to allocate heap memory.",
+                    stack: "<strong>1 frame:</strong> main()<br>x = 3 is now on the stack. About to add 'result' pointer.",
+                    heap: "Empty, but about to change! malloc() will allocate bytes here.",
+                    concept: "malloc() requests memory from the heap. The returned pointer will be stored in 'result' on the stack."
+                }
+            },
+            {
+                line: 9,  // Highlight: *result = factorial(x);
+                description: "About to call factorial(x)",
+                stack: [{ name: "main()", vars: { x: 3, result: "ptr" }, color: COLORS.main }],
+                heap: [{ id: "0x1", value: "un-init" }],
+                pointers: [[0, 0, 'idle']],  // Just allocated, not using yet
+                explain: {
+                    action: "malloc() returned! Heap memory allocated, pointer stored in 'result'. About to call factorial(3).",
+                    stack: "<strong>1 frame:</strong> main()<br>'result' now holds pointer 0x1 (pointing to heap). About to push factorial frame.",
+                    heap: "<strong>1 allocation:</strong> 4 bytes at 0x1<br>Value is uninitialized (un-init). Orange line shows pointer connection.",
+                    concept: "The pointer 'result' lives on stack, but POINTS TO heap memory. This is the key stack/heap relationship!"
+                }
+            },
+            {
+                line: 1,  // Highlight: int factorial(int n) {
+                description: "Entering factorial(3)",
+                stack: [
+                    { name: "main()", vars: { x: 3, result: "ptr" }, color: COLORS.main },
+                    { name: "factorial(3)", vars: { n: 3 }, color: COLORS.factorial }
+                ],
+                heap: [{ id: "0x1", value: "un-init" }],
+                pointers: [[0, 0, 'idle']],
+                explain: {
+                    action: "factorial(3) called! New frame PUSHED. The value 3 was COPIED to parameter 'n'.",
+                    stack: "<strong>2 frames:</strong> main() + factorial(3)<br>Each call adds a frame. n=3 is a COPY of x.",
+                    heap: "Unchanged. Function calls use stack, not heap.",
+                    concept: "Arguments are passed BY VALUE. 'n' is a copy of 'x'. Changing n won't affect x."
+                }
+            },
+            {
+                line: 2,  // Highlight: if (n <= 1) return 1;
+                description: "factorial(3): checking base case",
+                stack: [
+                    { name: "main()", vars: { x: 3, result: "ptr" }, color: COLORS.main },
+                    { name: "factorial(3)", vars: { n: 3 }, color: COLORS.factorial }
+                ],
+                heap: [{ id: "0x1", value: "un-init" }],
+                pointers: [[0, 0, 'idle']],
+                explain: {
+                    action: "Checking if n <= 1. Since n=3, condition is FALSE. Will skip to line 3.",
+                    stack: "<strong>2 frames:</strong> Stack unchanged during condition check.",
+                    heap: "Unchanged.",
+                    concept: "Recursion needs a BASE CASE to stop. n=3 doesn't satisfy it, so we'll recurse."
+                }
+            },
+            {
+                line: 3,  // Highlight: return n * factorial(n - 1);
+                description: "factorial(3): about to recurse",
+                stack: [
+                    { name: "main()", vars: { x: 3, result: "ptr" }, color: COLORS.main },
+                    { name: "factorial(3)", vars: { n: 3 }, color: COLORS.factorial }
+                ],
+                heap: [{ id: "0x1", value: "un-init" }],
+                pointers: [[0, 0, 'idle']],
+                explain: {
+                    action: "About to compute n * factorial(n-1). Must call factorial(2) first, THEN multiply.",
+                    stack: "<strong>2 frames:</strong> factorial(3) will WAIT here while factorial(2) runs.",
+                    heap: "Unchanged.",
+                    concept: "The call stack saves WHERE to return. factorial(3) is paused at this line."
+                }
+            },
+            {
+                line: 2,  // In factorial(2)
+                description: "factorial(2): checking base case",
+                stack: [
+                    { name: "main()", vars: { x: 3, result: "ptr" }, color: COLORS.main },
+                    { name: "factorial(3)", vars: { n: 3 }, color: COLORS.factorial },
+                    { name: "factorial(2)", vars: { n: 2 }, color: COLORS.factorial }
+                ],
+                heap: [{ id: "0x1", value: "un-init" }],
+                pointers: [[0, 0, 'idle']],
+                explain: {
+                    action: "factorial(2) called! New frame pushed. Checking if n <= 1. n=2, so FALSE.",
+                    stack: "<strong>3 frames!</strong> Stack growing. Each factorial has its own 'n'.",
+                    heap: "Unchanged. Recursion uses stack memory.",
+                    concept: "Each recursive call gets its own stack frame with its own local variables."
+                }
+            },
+            {
+                line: 3,  // factorial(2) about to recurse
+                description: "factorial(2): about to recurse",
+                stack: [
+                    { name: "main()", vars: { x: 3, result: "ptr" }, color: COLORS.main },
+                    { name: "factorial(3)", vars: { n: 3 }, color: COLORS.factorial },
+                    { name: "factorial(2)", vars: { n: 2 }, color: COLORS.factorial }
+                ],
+                heap: [{ id: "0x1", value: "un-init" }],
+                pointers: [[0, 0, 'idle']],
+                explain: {
+                    action: "About to call factorial(1). factorial(2) will wait here.",
+                    stack: "<strong>3 frames:</strong> Two factorial calls waiting, about to add a third.",
+                    heap: "Unchanged.",
+                    concept: "The stack preserves each function's state. When factorial(1) returns, factorial(2) resumes HERE."
+                }
+            },
+            {
+                line: 2,  // factorial(1) checking base case
+                description: "factorial(1): checking base case",
+                stack: [
+                    { name: "main()", vars: { x: 3, result: "ptr" }, color: COLORS.main },
+                    { name: "factorial(3)", vars: { n: 3 }, color: COLORS.factorial },
+                    { name: "factorial(2)", vars: { n: 2 }, color: COLORS.factorial },
+                    { name: "factorial(1)", vars: { n: 1 }, color: COLORS.factorial }
+                ],
+                heap: [{ id: "0x1", value: "un-init" }],
+                pointers: [[0, 0, 'idle']],
+                explain: {
+                    action: "factorial(1) called! Checking if n <= 1. n=1, so TRUE! Base case reached!",
+                    stack: "<strong>4 frames:</strong> Maximum depth. About to start unwinding!",
+                    heap: "Unchanged.",
+                    concept: "BASE CASE HIT! n=1 satisfies the condition. No more recursion - time to return!"
+                }
+            },
+            {
+                line: 3,  // Back in factorial(2), receiving return value
+                description: "factorial(1) returned 1 → factorial(2)",
+                stack: [
+                    { name: "main()", vars: { x: 3, result: "ptr" }, color: COLORS.main },
+                    { name: "factorial(3)", vars: { n: 3 }, color: COLORS.factorial },
+                    { name: "factorial(2)", vars: { n: 2 }, color: COLORS.factorial }
+                ],
+                heap: [{ id: "0x1", value: "un-init" }],
+                pointers: [[0, 0, 'idle']],
+                returnValue: "← 1",
+                explain: {
+                    action: "factorial(1) RETURNED 1! Frame POPPED. factorial(2) resumes: computes 2 * 1 = 2.",
+                    stack: "<strong>3 frames:</strong> factorial(1) is GONE. Its memory freed automatically.",
+                    heap: "Unchanged. Stack cleanup is automatic.",
+                    concept: "LIFO: Last In, First Out. factorial(1) was last in, first to be popped."
+                }
+            },
+            {
+                line: 3,  // Back in factorial(3)
+                description: "factorial(2) returned 2 → factorial(3)",
+                stack: [
+                    { name: "main()", vars: { x: 3, result: "ptr" }, color: COLORS.main },
+                    { name: "factorial(3)", vars: { n: 3 }, color: COLORS.factorial }
+                ],
+                heap: [{ id: "0x1", value: "un-init" }],
+                pointers: [[0, 0, 'idle']],
+                returnValue: "← 2",
+                explain: {
+                    action: "factorial(2) RETURNED 2! Frame popped. factorial(3) resumes: computes 3 * 2 = 6.",
+                    stack: "<strong>2 frames:</strong> Stack unwinding. factorial(2) gone.",
+                    heap: "Unchanged.",
+                    concept: "The stack 'unwinds' as functions return. Each preserved its state until needed."
+                }
+            },
+            {
+                line: 9,  // Back in main, factorial returned
+                description: "factorial(3) returned 6 → main()",
+                stack: [
+                    { name: "main()", vars: { x: 3, result: "ptr" }, color: COLORS.main }
+                ],
+                heap: [{ id: "0x1", value: "un-init" }],
+                pointers: [[0, 0, 'toHeap']],  // About to WRITE to heap
+                returnValue: "← 6",
+                explain: {
+                    action: "factorial(3) RETURNED 6! All recursion complete. About to write 6 to *result.",
+                    stack: "<strong>1 frame:</strong> Only main() remains. All factorial frames gone.",
+                    heap: "Still has uninitialized value. About to be written! Watch the arrow flow →",
+                    concept: "3! = 3 × 2 × 1 = 6. The recursion computed this by unwinding the stack."
+                }
+            },
+            {
+                line: 10,  // Highlight: return *result;
+                description: "About to return from main()",
+                stack: [
+                    { name: "main()", vars: { x: 3, result: "ptr" }, color: COLORS.main }
+                ],
+                heap: [{ id: "0x1", value: "6" }],
+                pointers: [[0, 0, 'toStack']],  // READING from heap
+                explain: {
+                    action: "*result = 6 executed! Now about to READ *result to return it. Watch arrow flow ←",
+                    stack: "<strong>1 frame:</strong> main() about to be popped.",
+                    heap: "<strong>Value = 6!</strong> Reading this value back to return it.",
+                    concept: "Dereference (*) can READ or WRITE. Here we READ the value from heap to return it."
+                }
+            },
+            {
+                line: 11,  // End brace of main
+                description: "Program complete",
+                stack: [],
+                heap: [{ id: "0x1", value: "6" }],
+                pointers: [],
+                returnValue: "→ 6",
+                explain: {
+                    action: "main() returned 6! Stack is empty. Program execution complete.",
+                    stack: "<strong>Empty!</strong> All stack frames deallocated automatically.",
+                    heap: "<strong>MEMORY LEAK!</strong> Heap still allocated! We never called free(result).",
+                    concept: "Stack = automatic cleanup. Heap = MANUAL. Always free() what you malloc()!"
+                }
+            }
+        ];
+
+        let currentStep = 0;
+        let isPlaying = false;
+        let playInterval = null;
+        let animationSpeed = 1;
+
+        // ============================================
+        // STATE RENDERING
+        // ============================================
+        async function renderState(stateIndex, animate = true) {
+            const state = states[stateIndex];
+
+            // Update step info
+            document.getElementById('step-info').textContent =
+                `Step ${stateIndex}/${states.length - 1}: ${state.description}`;
+
+            // Update explanation panel
+            if (state.explain) {
+                document.getElementById('exp-action').innerHTML = state.explain.action;
+                document.getElementById('exp-stack').innerHTML = state.explain.stack;
+                document.getElementById('exp-heap').innerHTML = state.explain.heap;
+                document.getElementById('exp-concept').innerHTML = state.explain.concept;
+            }
+
+            // Update code highlighting
+            document.querySelectorAll('.code-line').forEach(el => {
+                el.classList.remove('active');
+                if (parseInt(el.dataset.line) === state.line) {
+                    el.classList.add('active');
+                }
+            });
+
+            // Clear and rebuild visuals
+            clearAllVisuals();
+
+            // Rebuild stack frames
+            for (let i = 0; i < state.stack.length; i++) {
+                const frameData = state.stack[i];
+                const frame = createStackFrame(frameData.name, frameData.vars, frameData.color);
+                const targetY = STACK_BASE_Y + (i + 0.5) * DISK_SPACING + DISK_HEIGHT / 2;
+
+                if (animate && i === state.stack.length - 1) {
+                    stackFrames.push(frame);
+                    await animatePush(frame, targetY, 500 / animationSpeed);
+                } else {
+                    frame.mesh.position.set(STACK_X, targetY, 0);
+                    scene.add(frame.mesh);
+                    stackFrames.push(frame);
+                }
+            }
+
+            // Rebuild heap objects (fixed positions for consistency)
+            for (let i = 0; i < state.heap.length; i++) {
+                const heapData = state.heap[i];
+                const heapObj = createHeapObject(heapData.id, heapData.value);
+                const targetPos = new THREE.Vector3(
+                    HEAP_X,
+                    3.5 + i * 1.5,
+                    0
+                );
+
+                heapObj.mesh.position.copy(targetPos);
+                scene.add(heapObj.mesh);
+                heapObjects.push(heapObj);
+            }
+
+            // Rebuild pointer lines with flow direction
+            for (const pointer of state.pointers) {
+                const [stackIdx, heapIdx, flowDirection = 'idle'] = pointer;
+                if (stackFrames[stackIdx] && heapObjects[heapIdx]) {
+                    addPointerLine(stackFrames[stackIdx], heapObjects[heapIdx], flowDirection);
+                }
+            }
+
+            updateButtonStates();
+        }
+
+        function updateButtonStates() {
+            document.getElementById('btn-back').disabled = currentStep <= 0;
+            document.getElementById('btn-step').disabled = currentStep >= states.length - 1;
+            document.getElementById('btn-play').innerHTML = isPlaying ? '&#x23F8; Pause' : '&#x23F5; Play';
+        }
+
+        // ============================================
+        // CONTROLS
+        // ============================================
+        function stepForward() {
+            if (currentStep < states.length - 1) {
+                currentStep++;
+                renderState(currentStep);
+            }
+        }
+
+        function stepBack() {
+            if (currentStep > 0) {
+                currentStep--;
+                renderState(currentStep, false);
+            }
+        }
+
+        function reset() {
+            stopPlaying();
+            currentStep = 0;
+            renderState(currentStep, false);
+        }
+
+        function togglePlay() {
+            if (isPlaying) {
+                stopPlaying();
+            } else {
+                startPlaying();
+            }
+        }
+
+        function startPlaying() {
+            isPlaying = true;
+            updateButtonStates();
+            playInterval = setInterval(() => {
+                if (currentStep < states.length - 1) {
+                    stepForward();
+                } else {
+                    stopPlaying();
+                }
+            }, 1500 / animationSpeed);
+        }
+
+        function stopPlaying() {
+            isPlaying = false;
+            if (playInterval) {
+                clearInterval(playInterval);
+                playInterval = null;
+            }
+            updateButtonStates();
+        }
+
+        // Button handlers
+        document.getElementById('btn-reset').addEventListener('click', reset);
+        document.getElementById('btn-back').addEventListener('click', stepBack);
+        document.getElementById('btn-step').addEventListener('click', stepForward);
+        document.getElementById('btn-play').addEventListener('click', togglePlay);
+
+        // Speed slider
+        document.getElementById('speed-slider').addEventListener('input', (e) => {
+            animationSpeed = parseFloat(e.target.value);
+            document.getElementById('speed-value').textContent = `${animationSpeed}x`;
+            if (isPlaying) {
+                stopPlaying();
+                startPlaying();
+            }
+        });
+
+        // Keyboard controls
+        document.addEventListener('keydown', (e) => {
+            switch (e.key) {
+                case 'ArrowRight':
+                    stepForward();
+                    break;
+                case 'ArrowLeft':
+                    stepBack();
+                    break;
+                case ' ':
+                    e.preventDefault();
+                    togglePlay();
+                    break;
+                case 'r':
+                case 'R':
+                    reset();
+                    break;
+            }
+        });
+
+        // ============================================
+        // RENDER LOOP
+        // ============================================
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+
+            const time = performance.now() * 0.001;
+
+            // Subtle floating animation for heap objects
+            heapObjects.forEach((obj, i) => {
+                obj.mesh.position.y += Math.sin(time + i) * 0.002;
+            });
+
+            // Animate pointer line particles
+            pointerLines.forEach(group => {
+                if (group.userData && group.userData.particles) {
+                    const { particles, fromPos, toPos, flowDirection } = group.userData;
+                    const speed = 0.008;
+
+                    particles.forEach(particle => {
+                        // Update offset based on flow direction
+                        if (flowDirection === 'toStack') {
+                            particle.userData.offset -= speed;
+                            if (particle.userData.offset < 0) particle.userData.offset += 1;
+                        } else if (flowDirection === 'toHeap') {
+                            particle.userData.offset += speed;
+                            if (particle.userData.offset > 1) particle.userData.offset -= 1;
+                        } else {
+                            // Idle - gentle pulse in place
+                            particle.userData.offset += speed * 0.5;
+                            if (particle.userData.offset > 1) particle.userData.offset -= 1;
+                        }
+
+                        // Position particle along the line
+                        const t = particle.userData.offset;
+                        particle.position.lerpVectors(fromPos, toPos, t);
+
+                        // Fade at endpoints
+                        const fadeZone = 0.15;
+                        let opacity = 0.9;
+                        if (t < fadeZone) opacity = 0.9 * (t / fadeZone);
+                        else if (t > 1 - fadeZone) opacity = 0.9 * ((1 - t) / fadeZone);
+                        particle.material.opacity = opacity;
+                    });
+                }
+            });
+
+            composer.render();
+            labelRenderer.render(scene, camera);
+        }
+
+        // Handle resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            labelRenderer.setSize(window.innerWidth, window.innerHeight);
+            composer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Initialize
+        renderState(0, false);
+        animate();
+
+        console.log('Stack & Heap Visualizer loaded!');
+        console.log('Controls: Arrow keys to step, Space to play/pause, R to reset');
+    </script>
+</body>
+</html>
